@@ -1581,8 +1581,23 @@
                     <div id="btn-group-estacion" class="flex gap-1.5 flex-wrap"></div>
                     <input type="hidden" id="inp-estacion" value="General">
                 </div>
-                <div class="hidden">
-                    <input type="number" id="inp-pax-count" value="0">
+                <div class="flex gap-2 items-end">
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase mb-1 flex items-center gap-1"><i class="fas fa-users"></i> PAX (comensales):</label>
+                        <input type="number" id="inp-pax-count" value="0" min="0" class="w-24 text-xs border border-slate-300 rounded-lg p-1.5 outline-none focus:border-cp-blue font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 uppercase mb-1 flex items-center gap-1"><i class="fas fa-calendar"></i> Fecha Menú:</label>
+                        <input type="date" id="inp-menu-fecha" class="text-xs border border-slate-300 rounded-lg p-1.5 outline-none focus:border-cp-blue">
+                    </div>
+                    <div class="flex gap-1 ml-2">
+                        <button type="button" onclick="window.sugerirDesdeMenuProgramado()" class="bg-cp-blue hover:bg-cp-blue-hover text-white text-[10px] font-black py-2 px-3 rounded-lg shadow-sm transition flex items-center gap-1">
+                            <i class="fas fa-calendar-check"></i> SUGERIR SEGÚN MENÚ
+                        </button>
+                        <button type="button" onclick="window.actualizarAsistenteMRP()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black py-2 px-3 rounded-lg shadow-sm transition flex items-center gap-1">
+                            <i class="fas fa-utensils"></i> RECETARIO COMPLETO
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -2038,19 +2053,7 @@
         window.ORDEN_CAT_FAYB = ["GRANOS", "GRUPO DE VIVERES", "GRUPO LACTEOS", "GRUPO CARNES FRIAS", "GRUPO ENCURTIDOS", "GRUPO DE PULPAS", "GRUPO CONGELADOS"];
 
         // BASE DE DATOS MOCK DE RECETAS - CORREGIDA A GRAMOS/MILILITROS
-        window.DB_RECETAS = {
-            "Almuerzo": [
-                { nombre: "Sancocho Trifásico", rinde: 100, ingredientes: [ { n: "Lomo Barcino", cant: 1800, und: "gr" }, { n: "Muslo de pollo", cant: 2500, und: "gr" }, { n: "Lomo de Cerdo", cant: 2500, und: "gr" }, { n: "Yuca", cant: 4000, und: "gr" }, { n: "Papa Criolla", cant: 3000, und: "gr" }, { n: "Platano Verde", cant: 2000, und: "gr" }, { n: "Mazorca", cant: 2500, und: "gr" }, { n: "Cebolla Larga", cant: 400, und: "gr" }, { n: "Cilantro", cant: 200, und: "gr" } ] },
-                { nombre: "Carne a la Criolla", rinde: 100, ingredientes: [ { n: "Lomo Barcino", cant: 10000, und: "gr" }, { n: "Tomate", cant: 3000, und: "gr" }, { n: "Cebolla Cabezona", cant: 2000, und: "gr" }, { n: "Pimenton Rojo", cant: 1500, und: "gr" }, { n: "Cebolla Larga", cant: 500, und: "gr" }, { n: "Ajo", cant: 100, und: "gr" } ] },
-                { nombre: "Arroz Blanco", rinde: 100, ingredientes: [ { n: "Arroz", cant: 5000, und: "gr" }, { n: "Aceite", cant: 200, und: "ml" }, { n: "Ajo", cant: 30, und: "gr" }, { n: "Sal", cant: 60, und: "gr" } ] }
-            ],
-            "Desayuno": [
-                { nombre: "Huevos Revueltos Sencillos", rinde: 100, ingredientes: [ { n: "Huevo", cant: 200, und: "unidad" }, { n: "Aceite", cant: 100, und: "ml" }, { n: "Sal", cant: 30, und: "gr" } ] }
-            ],
-            "Cena": [
-                 { nombre: "Pollo a la Naranja", rinde: 100, ingredientes: [ { n: "Pechuga De Pollo", cant: 12000, und: "gr" }, { n: "Naranja", cant: 2000, und: "ml" }, { n: "Miel", cant: 400, und: "gr" }, { n: "Salsa De Soya", cant: 300, und: "ml" }, { n: "Jengibre", cant: 60, und: "gr" }, { n: "Ajo", cant: 50, und: "gr" } ] }
-            ]
-        };
+        window.DB_RECETAS = { "Almuerzo": [], "Desayuno": [], "Cena": [], "Evento": [] };
 
         window.alarmSiren = new Audio('https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg');
         window.alertBeep = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
@@ -4486,7 +4489,8 @@
                     ingredientes = ingredientes.map(i => ({
                         n: i.n || i.nombre || i.ingrediente || '',
                         cant: Number(i.cant ?? i.cantidad ?? 0),
-                        und: i.und || i.unidad || i.unidad_medida || ''
+                        und: i.und || i.unidad || i.unidad_medida || '',
+                        id_insumo: i.id_insumo || i.id || null
                     })).filter(i => i.n && i.cant > 0);
                     nuevas[serv].push({
                         nombre: r.nombre,
@@ -6009,55 +6013,64 @@
             const pax = parseInt(paxCountEl.value) || 0;
             if(srv) window.comensalesEstimados[srv] = pax;
 
-            // Clear inputs first to prepare for new projection
             document.querySelectorAll('.input-cant').forEach(i => i.value = '');
             document.getElementById('lista-manual').innerHTML = '';
 
             if(!srv || pax <= 0) return;
 
-            // Automatically suggest the full menu based on recipes
             window.sugerirMenuCompleto(srv);
         };
 
-        window.sugerirMenuCompleto = function(servicio) {
-            const recetasServicio = window.DB_RECETAS[servicio];
-            if(!recetasServicio) return;
-            const pax = window.comensalesEstimados[servicio] || 100;
-            
-            let ingredientesTotales = {};
+        // Shared consolidation: given array of receta objects, scale by pax and lookup ingredients in catalogo
+        window.aplicarListaDeRecetas = function(recetas, pax) {
+            if(!recetas || !recetas.length) return 0;
 
-            recetasServicio.forEach(receta => {
-                const factor = pax / receta.rinde;
-                receta.ingredientes.forEach(ing => {
-                    let key = ing.n.toUpperCase();
-                    if(!ingredientesTotales[key]) ingredientesTotales[key] = { cant: 0, und: ing.und };
+            let ingredientesTotales = {};
+            recetas.forEach(receta => {
+                const factor = pax / (receta.rinde || 100);
+                (receta.ingredientes || []).forEach(ing => {
+                    let key = (ing.id_insumo ? 'ID:' + ing.id_insumo : ing.n.toUpperCase());
+                    if(!ingredientesTotales[key]) {
+                        ingredientesTotales[key] = { cant: 0, und: ing.und, nombre: ing.n, id_insumo: ing.id_insumo || null };
+                    }
                     ingredientesTotales[key].cant += (ing.cant * factor);
                 });
             });
 
-            let ingredientesAgregados = 0;
+            let count = 0;
+            Object.keys(ingredientesTotales).forEach(key => {
+                let ing = ingredientesTotales[key];
+                let itemCatalogo = null;
 
-            Object.keys(ingredientesTotales).forEach(nombreIng => {
-                let ing = ingredientesTotales[nombreIng];
-                const itemCatalogo = window.catalogoGlobal.find(i => i.nombre.toUpperCase().includes(nombreIng));
+                // Match by id_insumo first (Option A), fallback to name
+                if(ing.id_insumo) {
+                    itemCatalogo = window.catalogoGlobal.find(i => i.id_insumo === ing.id_insumo);
+                }
+                if(!itemCatalogo) {
+                    itemCatalogo = window.catalogoGlobal.find(i => i.nombre.toUpperCase().includes((ing.nombre || '').toUpperCase()));
+                }
+                if(!itemCatalogo) {
+                    itemCatalogo = window.catalogoGlobal.find(i => i.nombre.toUpperCase() === (ing.nombre || '').toUpperCase());
+                }
+
                 let cantFinal = ing.cant;
 
-                if (itemCatalogo) {
+                if(itemCatalogo) {
                     let catUnd = (itemCatalogo.unidad_medida || '').toUpperCase();
                     let recUnd = (ing.und || '').toUpperCase();
                     let nombreCat = itemCatalogo.nombre.toUpperCase();
 
                     let match = nombreCat.match(/X\s*(\d+(?:\.\d+)?)\s*(GR|ML|LITRO|LITROS|KILO|KILOS|KG|L|G|UND|UNIDAD|UNIDADES)/i);
-                    if (match && ['UNIDAD', 'PAQUETE', 'TARRO', 'FRASCO', 'BOLSA', 'LATA', 'GALON', 'CAJA'].includes(catUnd)) {
+                    if(match && ['UNIDAD','PAQUETE','TARRO','FRASCO','BOLSA','LATA','GALON','CAJA'].includes(catUnd)) {
                         let cantPres = parseFloat(match[1]);
                         let tipoPres = match[2].toUpperCase();
-                        if(['LITRO','LITROS','L','KILO','KILOS','KG'].includes(tipoPres)) { cantPres *= 1000; }
+                        if(['LITRO','LITROS','L','KILO','KILOS','KG'].includes(tipoPres)) cantPres *= 1000;
                         cantFinal = Math.ceil(ing.cant / cantPres);
                     } else {
-                        if (['GR','GRAMOS','G'].includes(recUnd) && ['KILO','KILOS','KG'].includes(catUnd)) { cantFinal = ing.cant / 1000; } 
-                        else if (['ML','MILILITROS'].includes(recUnd) && ['LITRO','LITROS','L'].includes(catUnd)) { cantFinal = ing.cant / 1000; } 
-                        else if (['KILO','KILOS','KG'].includes(recUnd) && ['GR','GRAMOS','G'].includes(catUnd)) { cantFinal = ing.cant * 1000; } 
-                        else if (['LITRO','LITROS','L'].includes(recUnd) && ['ML','MILILITROS'].includes(catUnd)) { cantFinal = ing.cant * 1000; }
+                        if(['GR','GRAMOS','G'].includes(recUnd) && ['KILO','KILOS','KG'].includes(catUnd)) cantFinal = ing.cant / 1000;
+                        else if(['ML','MILILITROS'].includes(recUnd) && ['LITRO','LITROS','L'].includes(catUnd)) cantFinal = ing.cant / 1000;
+                        else if(['KILO','KILOS','KG'].includes(recUnd) && ['GR','GRAMOS','G'].includes(catUnd)) cantFinal = ing.cant * 1000;
+                        else if(['LITRO','LITROS','L'].includes(recUnd) && ['ML','MILILITROS'].includes(catUnd)) cantFinal = ing.cant * 1000;
                     }
 
                     const input = document.querySelector(`.input-cant[data-id="${itemCatalogo.id_insumo}"]`);
@@ -6066,20 +6079,88 @@
                         input.value = (valorActual + cantFinal).toFixed(1);
                         input.classList.add('bg-emerald-100', 'border-emerald-500');
                         setTimeout(() => input.classList.remove('bg-emerald-100', 'border-emerald-500'), 3000);
-                        ingredientesAgregados++;
+                        count++;
                     }
                 } else {
                     let undFinal = ing.und.toUpperCase();
                     let cantFall = ing.cant;
-                    if(['GR','GRAMOS'].includes(undFinal) && ing.cant >= 1000) { cantFall = ing.cant / 1000; undFinal = 'KILOS'; } 
-                    else if (['ML','MILILITROS'].includes(undFinal) && ing.cant >= 1000) { cantFall = ing.cant / 1000; undFinal = 'LITROS'; }
-                    window.agregarFilaManualParams(nombreIng, undFinal, cantFall.toFixed(1));
-                    ingredientesAgregados++;
+                    if(['GR','GRAMOS'].includes(undFinal) && ing.cant >= 1000) { cantFall = ing.cant / 1000; undFinal = 'KILOS'; }
+                    else if(['ML','MILILITROS'].includes(undFinal) && ing.cant >= 1000) { cantFall = ing.cant / 1000; undFinal = 'LITROS'; }
+                    window.agregarFilaManualParams(ing.nombre || key.replace('ID:',''), undFinal, cantFall.toFixed(1));
+                    count++;
                 }
             });
 
+            return count;
+        };
+
+        window.sugerirMenuCompleto = function(servicio) {
+            const recetasServicio = window.DB_RECETAS[servicio];
+            if(!recetasServicio || !recetasServicio.length) {
+                window.showToast("No hay recetas cargadas para el servicio " + servicio + ".", "warn");
+                return;
+            }
+            const pax = window.comensalesEstimados[servicio] || 100;
+            const count = window.aplicarListaDeRecetas(recetasServicio, pax);
             window.alertBeep.play().catch(e=>{});
-            window.showToast(`Menú consolidado y escalado para ${pax} comensales. Empaques redondeados matemáticamente.`, 'success');
+            window.showToast('Menú completo escalado para ' + pax + ' comensales. ' + count + ' insumos sugeridos.', 'success');
+        };
+
+        window.sugerirDesdeMenuProgramado = async function() {
+            const srv = document.getElementById('inp-servicio')?.value || '';
+            const pax = parseInt(document.getElementById('inp-pax-count')?.value) || 0;
+            const fecha = document.getElementById('inp-menu-fecha')?.value || '';
+            if(!srv) { window.showToast("Seleccione un servicio.", "warn"); return; }
+            if(!pax || pax <= 0) { window.showToast("Ingrese número de comensales (PAX).", "warn"); return; }
+            if(!fecha) { window.showToast("Seleccione una fecha para el menú.", "warn"); return; }
+
+            window.setLoader(true, "Consultando menú programado...");
+            try {
+                const { data: prog } = await window._sb.from('menu_programado')
+                    .select('*')
+                    .eq('fecha', fecha)
+                    .eq('servicio', srv);
+                
+                if(!prog || !prog.length) {
+                    window.setLoader(false);
+                    window.showToast("No hay menú programado para " + fecha + " - " + srv + ". Use 'Recetario completo'.", "warn");
+                    return;
+                }
+
+                // Find matching recetas by preparacion name
+                let recetasEncontradas = [];
+                let sinFicha = [];
+                for(let p of prog) {
+                    let match = null;
+                    // Search all services in DB_RECETAS
+                    for(let svc in window.DB_RECETAS) {
+                        match = window.DB_RECETAS[svc].find(r => r.nombre.toUpperCase() === (p.preparacion || '').toUpperCase());
+                        if(match) break;
+                    }
+                    if(match) {
+                        recetasEncontradas.push(match);
+                    } else {
+                        sinFicha.push(p.preparacion);
+                    }
+                }
+
+                document.querySelectorAll('.input-cant').forEach(i => i.value = '');
+                document.getElementById('lista-manual').innerHTML = '';
+                if(srv) window.comensalesEstimados[srv] = pax;
+
+                if(recetasEncontradas.length) {
+                    const count = window.aplicarListaDeRecetas(recetasEncontradas, pax);
+                    window.showToast('Menú del día aplicado: ' + recetasEncontradas.length + ' recetas, ' + count + ' insumos.', 'success');
+                }
+
+                if(sinFicha.length) {
+                    window.showToast("Sin ficha técnica: " + sinFicha.join(', '), "warn");
+                }
+            } catch(e) {
+                console.error(e);
+                window.showToast("Error consultando menú programado.", "error");
+            }
+            window.setLoader(false);
         };
 
         window.escalarReceta = function(servicio, nombreReceta) {
@@ -6088,52 +6169,9 @@
             if(!receta) return;
 
             const pax = window.comensalesEstimados[servicio] || 100;
-            const factor = pax / receta.rinde;
-            let ingredientesAgregados = 0;
-
-            receta.ingredientes.forEach(ing => {
-                const itemCatalogo = window.catalogoGlobal.find(i => i.nombre.toUpperCase().includes(ing.n.toUpperCase()));
-                let cantReceta = ing.cant * factor; 
-                let cantFinal = cantReceta;
-
-                if (itemCatalogo) {
-                    let catUnd = (itemCatalogo.unidad_medida || '').toUpperCase();
-                    let recUnd = (ing.und || '').toUpperCase();
-                    let nombreCat = itemCatalogo.nombre.toUpperCase();
-
-                    let match = nombreCat.match(/X\s*(\d+(?:\.\d+)?)\s*(GR|ML|LITRO|LITROS|KILO|KILOS|KG|L|G|UND|UNIDAD|UNIDADES)/i);
-                    if (match && ['UNIDAD', 'PAQUETE', 'TARRO', 'FRASCO', 'BOLSA', 'LATA', 'GALON', 'CAJA'].includes(catUnd)) {
-                        let cantPres = parseFloat(match[1]);
-                        let tipoPres = match[2].toUpperCase();
-                        if(['LITRO','LITROS','L','KILO','KILOS','KG'].includes(tipoPres)) { cantPres *= 1000; }
-                        cantFinal = Math.ceil(cantReceta / cantPres);
-                    } else {
-                        if (['GR','GRAMOS','G'].includes(recUnd) && ['KILO','KILOS','KG'].includes(catUnd)) { cantFinal = cantReceta / 1000; } 
-                        else if (['ML','MILILITROS'].includes(recUnd) && ['LITRO','LITROS','L'].includes(catUnd)) { cantFinal = cantReceta / 1000; } 
-                        else if (['KILO','KILOS','KG'].includes(recUnd) && ['GR','GRAMOS','G'].includes(catUnd)) { cantFinal = cantReceta * 1000; } 
-                        else if (['LITRO','LITROS','L'].includes(recUnd) && ['ML','MILILITROS'].includes(catUnd)) { cantFinal = cantReceta * 1000; }
-                    }
-
-                    const input = document.querySelector(`.input-cant[data-id="${itemCatalogo.id_insumo}"]`);
-                    if(input) {
-                        const valorActual = parseFloat(input.value) || 0;
-                        input.value = (valorActual + parseFloat(cantFinal)).toFixed(1);
-                        input.classList.add('bg-emerald-100', 'border-emerald-500');
-                        setTimeout(() => input.classList.remove('bg-emerald-100', 'border-emerald-500'), 3000);
-                        ingredientesAgregados++;
-                    }
-                } else {
-                    let undFinal = ing.und.toUpperCase();
-                    let cantFall = cantReceta;
-                    if(['GR','GRAMOS'].includes(undFinal) && cantReceta >= 1000) { cantFall = cantReceta / 1000; undFinal = 'KILOS'; } 
-                    else if (['ML','MILILITROS'].includes(undFinal) && cantReceta >= 1000) { cantFall = cantReceta / 1000; undFinal = 'LITROS'; }
-                    window.agregarFilaManualParams(ing.n, undFinal, cantFall.toFixed(1));
-                    ingredientesAgregados++;
-                }
-            });
-
+            const count = window.aplicarListaDeRecetas([receta], pax);
             window.alertBeep.play().catch(e=>{});
-            window.showToast(`Receta "${nombreReceta}" calculada para ${pax} comensales.`, 'success');
+            window.showToast('Receta ' + nombreReceta + ' escalada para ' + pax + ' comensales.', 'success');
         };
         
         window.setModoRequisicion = function(modo) {
@@ -6231,6 +6269,8 @@
             let data = (est==='Todos' || est==='General')
                 ? window.catalogoGlobal.filter(i => window.isTrueVal(i.activo))
                 : window.catalogoGlobal.filter(i => (i.areas_destino||'').toLowerCase().includes(est.toLowerCase()) && window.isTrueVal(i.activo));
+            
+            // Fallback: if no items match by areas_destino text, try by formato based on station name
             if(data.length === 0 && est !== 'Todos' && est !== 'General') {
                 const estLower = est.toLowerCase();
                 if(estLower.includes('pantry') || estLower.includes('desayuno') || estLower.includes('repost')) {
