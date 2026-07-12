@@ -92,12 +92,14 @@ CREATE TABLE IF NOT EXISTS solicitudes (
     area_solicitante VARCHAR(120) NOT NULL,
     turno_cocinero VARCHAR(80) NOT NULL,
     hora_solicitud TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_servicio DATE,
     id_ctrl_cocina INT,
     hora_aceptacion TIMESTAMP NULL,
     hora_proceso TIMESTAMP NULL,
     hora_despacho TIMESTAMP NULL,
     hora_confirmacion TIMESTAMP NULL,
     estado VARCHAR(50) DEFAULT 'PENDIENTE',
+    origen_requisicion VARCHAR(50),
     comentarios_novedad TEXT,
     FOREIGN KEY (id_cocinero) REFERENCES usuarios(id_usuario),
     FOREIGN KEY (id_ctrl_cocina) REFERENCES usuarios(id_usuario)
@@ -108,9 +110,14 @@ CREATE TABLE IF NOT EXISTS detalle_solicitud (
     id_solicitud INT NOT NULL,
     id_insumo INT NOT NULL,
     cantidad_solicitada DECIMAL(12,2) NOT NULL,
+    pre_servicio DECIMAL(12,2) DEFAULT 0,
     cantidad_despachada DECIMAL(12,2),
+    origen_tipo VARCHAR(50),
+    origen_receta VARCHAR(180),
+    id_menu BIGINT,
     FOREIGN KEY (id_solicitud) REFERENCES solicitudes(id_solicitud) ON DELETE CASCADE,
-    FOREIGN KEY (id_insumo) REFERENCES insumos(id_insumo)
+    FOREIGN KEY (id_insumo) REFERENCES insumos(id_insumo),
+    FOREIGN KEY (id_menu) REFERENCES menu_programado(id_menu)
 );
 
 CREATE TABLE IF NOT EXISTS formularios_historial (

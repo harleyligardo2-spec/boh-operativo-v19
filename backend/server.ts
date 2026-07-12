@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { createServer as createViteServer } from 'vite';
-import { getDB } from './src/db.js';
+import { getDB } from './config/database.js';
 
 // Query builders
 function querySelect(table: string, conditions: any[], orders: any[], limit: number | null): any[] {
@@ -84,6 +84,7 @@ function queryInsert(table: string, payload: any): any[] {
     solicitudes: 'id_solicitud',
     detalle_solicitud: 'id_detalle',
     menu_programado: 'id_menu',
+    menu_plantilla: 'id_plantilla',
     formularios_historial: 'id_form',
     detalle_formularios: 'id_det',
     bitacora: 'id_novedad',
@@ -560,6 +561,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
+      root: path.join(process.cwd(), 'frontend'),
       appType: 'spa',
     });
     app.use(vite.middlewares);

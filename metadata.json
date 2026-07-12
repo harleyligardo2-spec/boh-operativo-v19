@@ -1,6 +1,0 @@
-{
-  "name": "BOH Operativo",
-  "description": "Sistema de Back Office Hotelero Operativo para control de cocina, inventarios, solicitudes de compras y bitácora del Hotel Cartagena Plaza.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

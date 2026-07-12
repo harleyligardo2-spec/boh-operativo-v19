@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 
-const DB_PATH = path.join(process.cwd(), 'database.sqlite');
+const DB_PATH = path.join(process.cwd(), 'backend', 'data', 'database.sqlite');
 let databaseInstance: DatabaseSync | null = null;
 
 export function getDB(): DatabaseSync {
@@ -107,18 +107,43 @@ function initSchemas(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS recetas (
       id_receta INTEGER PRIMARY KEY AUTOINCREMENT,
+      codigo_receta TEXT,
       servicio TEXT NOT NULL,
       categoria TEXT,
       nombre TEXT NOT NULL,
       rinde INTEGER DEFAULT 100,
       alergenos TEXT,
+      temperatura TEXT,
+      descripcion TEXT,
       procedimiento TEXT,
       ingredientes TEXT NOT NULL, -- JSON String
       creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  try { db.exec(`ALTER TABLE recetas ADD COLUMN codigo_receta TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE recetas ADD COLUMN temperatura TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE recetas ADD COLUMN descripcion TEXT;`); } catch {}
 
-  // 7. Menu Programado
+  // 7a. Menu Plantilla (base semanal)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS menu_plantilla (
+      id_plantilla INTEGER PRIMARY KEY AUTOINCREMENT,
+      dia_semana INTEGER NOT NULL,
+      servicio TEXT NOT NULL,
+      codigo_receta TEXT,
+      preparacion TEXT NOT NULL,
+      categoria TEXT,
+      porciones INTEGER DEFAULT 100,
+      notas TEXT,
+      activo INTEGER DEFAULT 1,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  try { db.exec(`ALTER TABLE menu_plantilla ADD COLUMN codigo_receta TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE menu_plantilla ADD COLUMN porciones INTEGER DEFAULT 100;`); } catch {}
+
+  // 7b. Menu Programado
   db.exec(`
     CREATE TABLE IF NOT EXISTS menu_programado (
       id_menu INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,6 +184,7 @@ function initSchemas(db: DatabaseSync) {
       fecha_solicitud TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       fecha_aprobacion TIMESTAMP,
       fecha_despacho TIMESTAMP,
+      fecha_servicio TEXT,
       id_ctrl_cocina INTEGER,
       aprobado_por INTEGER,
       despachado_por INTEGER,
@@ -167,12 +193,16 @@ function initSchemas(db: DatabaseSync) {
       hora_despacho TIMESTAMP NULL,
       hora_confirmacion TIMESTAMP NULL,
       estado TEXT DEFAULT 'PENDIENTE',
+      origen_requisicion TEXT,
       comentarios_novedad TEXT,
       FOREIGN KEY (id_cocinero) REFERENCES usuarios(id_usuario),
       FOREIGN KEY (id_ctrl_cocina) REFERENCES usuarios(id_usuario),
       FOREIGN KEY (id_estacion) REFERENCES estaciones(id_estacion)
     );
   `);
+
+  try { db.exec(`ALTER TABLE solicitudes ADD COLUMN fecha_servicio TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE solicitudes ADD COLUMN origen_requisicion TEXT;`); } catch {}
 
   // 10. Detalle Solicitud
   db.exec(`
@@ -181,11 +211,21 @@ function initSchemas(db: DatabaseSync) {
       id_solicitud INTEGER NOT NULL,
       id_insumo INTEGER NOT NULL,
       cantidad_solicitada REAL NOT NULL,
+      pre_servicio REAL DEFAULT 0,
       cantidad_despachada REAL,
+      origen_tipo TEXT,
+      origen_receta TEXT,
+      id_menu INTEGER,
       FOREIGN KEY (id_solicitud) REFERENCES solicitudes(id_solicitud) ON DELETE CASCADE,
-      FOREIGN KEY (id_insumo) REFERENCES insumos(id_insumo)
+      FOREIGN KEY (id_insumo) REFERENCES insumos(id_insumo),
+      FOREIGN KEY (id_menu) REFERENCES menu_programado(id_menu)
     );
   `);
+
+  try { db.exec(`ALTER TABLE detalle_solicitud ADD COLUMN pre_servicio REAL DEFAULT 0;`); } catch {}
+  try { db.exec(`ALTER TABLE detalle_solicitud ADD COLUMN origen_tipo TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE detalle_solicitud ADD COLUMN origen_receta TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE detalle_solicitud ADD COLUMN id_menu INTEGER;`); } catch {}
 
   // 11. Formularios Historial
   db.exec(`
@@ -538,8 +578,8 @@ function seedData(db: DatabaseSync) {
 
   insertRol.run(
     'admin',
-    JSON.stringify(["vDashboard", "vRecetario", "vSolicitudes", "vMenuSemanal", "vZeusConsole", "vAdminCatalogo", "vInventario", "vBodegaTablero", "vActivosFB", "vTurnos", "vAdminUsers", "vAdminDB", "vAdminConfig"]),
-    JSON.stringify(["vDashboard", "vRecetario", "vSolicitudes", "vMenuSemanal", "vZeusConsole", "vAdminCatalogo", "vInventario", "vBodegaTablero", "vActivosFB", "vTurnos", "vAdminUsers", "vAdminDB", "vAdminConfig"]),
+    JSON.stringify(["vDashboard", "vRecetario", "vSolicitudes", "vMenuSemanal", "vZeusConsole", "vAdminCatalogo", "vInventario", "vBodegaTablero", "vActivosFB", "vAdminDB", "vAdminConfig"]),
+    JSON.stringify(["vDashboard", "vRecetario", "vSolicitudes", "vMenuSemanal", "vZeusConsole", "vAdminCatalogo", "vInventario", "vBodegaTablero", "vActivosFB", "vAdminDB", "vAdminConfig"]),
     JSON.stringify(["eliminar_usuarios", "modificar_precios", "autorizar_compras", "aprobar_pedidos", "realizar_cierre"])
   );
 

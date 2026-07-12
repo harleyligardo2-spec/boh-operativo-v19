@@ -1,6 +1,7 @@
 node_modules/
 dist/
-database.sqlite
+backend/data/database.sqlite
+backend/uploads/
 *.log
 .env
 .DS_Store
