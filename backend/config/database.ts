@@ -12,13 +12,6 @@ export function getDB(): DatabaseSync {
   }
 
   const isNew = !fs.existsSync(DB_PATH);
-
-  // Ensure data directory exists
-  const dir = path.dirname(DB_PATH);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-
   const db = new DatabaseSync(DB_PATH);
   databaseInstance = db;
 
